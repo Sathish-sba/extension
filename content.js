@@ -287,60 +287,125 @@ function showCropPreview(screenshot, pageUrl) {
 }
 
 function showFormOverlay(imageData, pageUrl) {
-    const modal = document.createElement('div');
-    modal.style.position = 'fixed';
-    modal.style.top = '50%';
-    modal.style.left = '50%';
-    modal.style.transform = 'translate(-50%, -50%)';
-    modal.style.backgroundColor = 'white';
-    modal.style.padding = '20px';
-    modal.style.borderRadius = '8px';
-    modal.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
-    modal.style.zIndex = '2147483647';
-    modal.style.fontFamily = 'Arial, sans-serif';
-    modal.style.width = '440px';
-    modal.style.maxWidth = '90vw';
-    modal.style.maxHeight = '85vh';
-    modal.style.overflowY = 'auto';
-    modal.style.color = '#333';
-
-    modal.innerHTML = `
-        <button id="lf-closeBtn" type="button" aria-label="Close" title="Close" style="position:absolute; top:6px; right:8px; width:28px; height:28px; padding:0; border:0; background:transparent; color:#555; font-size:24px; line-height:24px; cursor:pointer;">&times;</button>
-        <h3 style="margin-top:0; border-bottom: 1px solid #ddd; padding-bottom: 10px;">Save Finding</h3>
-        <img src="${imageData}" alt="Screenshot preview" style="display:block; max-width:100%; max-height:180px; margin:0 auto 12px; object-fit:contain;">
-        <label for="lf-findingId" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Finding ID:</label>
-        <input type="text" id="lf-findingId" readonly style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box; background:#f3f4f6;">
-
-        <label for="lf-journeyId" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Journey ID:</label>
-        <input type="text" id="lf-journeyId" value="J01" style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box;">
-
-        <label for="lf-url" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Clean Canonical URL:</label>
-        <input type="text" id="lf-url" readonly style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box; background:#f3f4f6;">
-
-        <label for="lf-pageStep" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Page / Step:</label>
-        <input type="number" id="lf-pageStep" min="1" step="1" value="1" style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box;">
-
-        <label for="lf-scope" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Scope:</label>
-        <select id="lf-scope" style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box;">
-            <option value="">Select scope</option>
-            <option value="Single Page / Flow">Single Page / Flow</option>
-            <option value="Site-Wide / Template">Site-Wide / Template</option>
-        </select>
-
-        <label for="lf-patternCategory" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Pattern Category:</label>
-        <input type="text" id="lf-patternCategory" style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box;" placeholder="Enter pattern category">
-
-        <label for="lf-screenshotFilename" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Screenshot Filename:</label>
-        <input type="text" id="lf-screenshotFilename" readonly style="width:100%; margin-bottom:10px; padding:8px; box-sizing:border-box; background:#f3f4f6;">
-
-        <label for="lf-rawObservation" style="display:block; margin-bottom:5px; font-weight:bold; font-size:14px;">Raw Factual Observation:</label>
-        <textarea id="lf-rawObservation" rows="4" style="width:100%; margin-bottom:15px; padding:8px; box-sizing:border-box; resize:vertical;"></textarea>
-
-        <button id="lf-saveBtn" disabled style="width:100%; padding:10px; background:#0056b3; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">Save to Odoo</button>
-        <div id="lf-status" role="status" aria-live="polite" style="margin-top:10px; text-align:center; color:#555; font-weight:bold;"></div>
+    const style = document.createElement('style');
+    style.textContent = `
+        .lf-modal, .lf-modal * { box-sizing: border-box; }
+        .lf-modal {
+            position: fixed; inset: 0; z-index: 2147483647; display: flex;
+            align-items: center; justify-content: center; padding: 18px;
+            background: rgba(15, 23, 42, .62); font: 14px/1.45 Arial, sans-serif;
+            color: #172033;
+        }
+        .lf-card {
+            position: relative; width: min(560px, 96vw); max-height: 92vh;
+            overflow-y: auto; padding: 26px; border: 1px solid #e2e8f0;
+            border-radius: 16px; background: #fff;
+            box-shadow: 0 24px 70px rgba(15, 23, 42, .3);
+        }
+        .lf-header { padding-right: 32px; }
+        .lf-title { margin: 0; color: #101828; font-size: 22px; }
+        .lf-intro { margin: 6px 0 18px; color: #667085; }
+        .lf-close {
+            position: absolute; top: 16px; right: 16px; width: 34px; height: 34px;
+            border: 0; border-radius: 9px; background: #f2f4f7; color: #475467;
+            font-size: 22px; cursor: pointer;
+        }
+        .lf-preview {
+            display: block; width: 100%; max-height: 170px; margin-bottom: 18px;
+            border: 1px solid #e4e7ec; border-radius: 10px; background: #f8fafc;
+            object-fit: contain;
+        }
+        .lf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .lf-field { min-width: 0; }
+        .lf-field-wide { grid-column: 1 / -1; }
+        .lf-label { display: block; margin-bottom: 6px; color: #344054; font-weight: 600; }
+        .lf-required { color: #d92d20; }
+        .lf-control {
+            display: block; width: 100%; min-height: 42px; padding: 10px 12px;
+            border: 1px solid #d0d5dd; border-radius: 8px; background: #fff;
+            color: #101828; font: inherit; outline: none;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        .lf-control:focus { border-color: #6172f3; box-shadow: 0 0 0 3px rgba(97, 114, 243, .16); }
+        .lf-control[readonly] { background: #f9fafb; color: #667085; }
+        textarea.lf-control { min-height: 100px; resize: vertical; }
+        .lf-help { margin: 5px 0 0; color: #667085; font-size: 12px; }
+        .lf-save {
+            width: 100%; min-height: 44px; margin-top: 18px; border: 0;
+            border-radius: 9px; background: #465fff; color: #fff;
+            font: inherit; font-weight: 700; cursor: pointer;
+        }
+        .lf-save:hover:not(:disabled) { background: #3547df; }
+        .lf-save:disabled { cursor: not-allowed; opacity: .58; }
+        .lf-status { min-height: 20px; margin: 10px 0 0; color: #475467; text-align: center; }
+        @media (max-width: 520px) {
+            .lf-card { padding: 20px; }
+            .lf-grid { grid-template-columns: 1fr; gap: 12px; }
+            .lf-field-wide { grid-column: auto; }
+        }
     `;
+    document.head.appendChild(style);
 
+    const modal = document.createElement('div');
+    modal.className = 'lf-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'lf-title');
+    modal.innerHTML = `
+        <section class="lf-card">
+            <button id="lf-closeBtn" class="lf-close" type="button" aria-label="Close" title="Close">&times;</button>
+            <header class="lf-header">
+                <h2 id="lf-title" class="lf-title">Save a finding</h2>
+                <p class="lf-intro">Complete each required field. The screenshot and page URL are attached automatically.</p>
+            </header>
+            <img id="lf-preview" class="lf-preview" alt="Screenshot attached to this finding">
+            <form id="lf-form">
+                <div class="lf-grid">
+                    <div class="lf-field">
+                        <label class="lf-label" for="lf-findingId">Finding ID</label>
+                        <input class="lf-control" type="text" id="lf-findingId" readonly aria-describedby="lf-status">
+                    </div>
+                    <div class="lf-field">
+                        <label class="lf-label" for="lf-journeyId">Journey ID <span class="lf-required" aria-hidden="true">*</span></label>
+                        <input class="lf-control" type="text" id="lf-journeyId" value="J01" required maxlength="100" autocomplete="off">
+                    </div>
+                    <div class="lf-field lf-field-wide">
+                        <label class="lf-label" for="lf-url">Page URL</label>
+                        <input class="lf-control" type="url" id="lf-url" readonly>
+                    </div>
+                    <div class="lf-field">
+                        <label class="lf-label" for="lf-pageStep">Page / Step <span class="lf-required" aria-hidden="true">*</span></label>
+                        <input class="lf-control" type="number" id="lf-pageStep" min="1" step="1" value="1" required>
+                    </div>
+                    <div class="lf-field">
+                        <label class="lf-label" for="lf-scope">Scope <span class="lf-required" aria-hidden="true">*</span></label>
+                        <select class="lf-control" id="lf-scope" required>
+                            <option value="">Choose a scope</option>
+                            <option value="Single Page / Flow">Single Page / Flow</option>
+                            <option value="Site-Wide / Template">Site-Wide / Template</option>
+                        </select>
+                    </div>
+                    <div class="lf-field lf-field-wide">
+                        <label class="lf-label" for="lf-patternCategory">Pattern Category <span class="lf-required" aria-hidden="true">*</span></label>
+                        <input class="lf-control" type="text" id="lf-patternCategory" required maxlength="200" placeholder="e.g. Forced continuity">
+                    </div>
+                    <div class="lf-field">
+                        <label class="lf-label" for="lf-screenshotFilename">Screenshot filename</label>
+                        <input class="lf-control" type="text" id="lf-screenshotFilename" readonly>
+                    </div>
+                    <div class="lf-field lf-field-wide">
+                        <label class="lf-label" for="lf-rawObservation">Raw factual observation <span class="lf-required" aria-hidden="true">*</span></label>
+                        <textarea class="lf-control" id="lf-rawObservation" rows="4" required maxlength="5000" placeholder="Describe only what is visible or what happens on the page."></textarea>
+                        <p class="lf-help">Keep it factual and specific; avoid assumptions about intent.</p>
+                    </div>
+                </div>
+                <button id="lf-saveBtn" class="lf-save" type="submit" disabled>Save to Odoo</button>
+                <p id="lf-status" class="lf-status" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+    `;
     document.body.appendChild(modal);
+    modal.querySelector('#lf-preview').src = imageData;
 
     const findingIdEl = modal.querySelector('#lf-findingId');
     const journeyIdEl = modal.querySelector('#lf-journeyId');
@@ -352,15 +417,20 @@ function showFormOverlay(imageData, pageUrl) {
     const rawObservationEl = modal.querySelector('#lf-rawObservation');
     const saveButton = modal.querySelector('#lf-saveBtn');
     const statusEl = modal.querySelector('#lf-status');
+    const form = modal.querySelector('#lf-form');
     let findingIdReady = false;
     urlEl.value = pageUrl;
     statusEl.textContent = 'Checking the next available Finding ID...';
 
     const closeModal = () => {
         modal.remove();
+        style.remove();
         window.hasLucidFlowInjected = false;
     };
     modal.querySelector('#lf-closeBtn').addEventListener('click', closeModal);
+    modal.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeModal();
+    });
 
     fetch('https://extension-j3zx.onrender.com/next-finding-id', { cache: 'no-store' })
         .then(async (response) => {
@@ -383,18 +453,21 @@ function showFormOverlay(imageData, pageUrl) {
 
     setTimeout(() => journeyIdEl.focus(), 100);
 
-    saveButton.addEventListener('click', async () => {
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
         const journeyId = journeyIdEl.value.trim();
         const pageStep = Number(pageStepEl.value);
         const scope = scopeEl.value;
+        const patternCategory = patternCategoryEl.value.trim();
+        const rawObservation = rawObservationEl.value.trim();
 
         if (!findingIdReady) {
             statusEl.textContent = 'A unique Finding ID has not been loaded yet.';
             statusEl.style.color = "red";
             return;
         }
-        if (!journeyId || !scope || !Number.isInteger(pageStep) || pageStep < 1) {
-            statusEl.textContent = 'Enter a Journey ID, a valid Page / Step, and select a Scope.';
+        if (!journeyId || !scope || !patternCategory || !rawObservation || !Number.isInteger(pageStep) || pageStep < 1) {
+            statusEl.textContent = 'Complete all required fields before saving.';
             statusEl.style.color = 'red';
             return;
         }
@@ -411,8 +484,8 @@ function showFormOverlay(imageData, pageUrl) {
                     journeyId,
                     pageStep,
                     scope,
-                    patternCategory: patternCategoryEl.value.trim(),
-                    rawObservation: rawObservationEl.value.trim(),
+                    patternCategory,
+                    rawObservation,
                     url: pageUrl,
                     imageBase64: imageData
                 })

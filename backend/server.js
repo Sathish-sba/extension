@@ -210,20 +210,39 @@ app.get('/next-finding-id', async (req, res) => {
 app.post('/save-finding', async (req, res) => {
     let stage = 'validating finding';
     try {
-        const { journeyId, scope, patternCategory, pageStep, rawObservation, imageBase64, url } = req.body;
-        const parsedPageStep = pageStep === undefined || pageStep === '' ? 1 : Number(pageStep);
+        const { journeyId, scope, patternCategory, pageStep, rawObservation, imageBase64, url } = req.body || {};
+        const cleanJourneyId = typeof journeyId === 'string' ? journeyId.trim() : '';
+        const cleanPatternCategory = typeof patternCategory === 'string' ? patternCategory.trim() : '';
+        const cleanRawObservation = typeof rawObservation === 'string' ? rawObservation.trim() : '';
+        const cleanUrl = typeof url === 'string' ? url.trim() : '';
+        const parsedPageStep = pageStep === undefined || pageStep === '' ? NaN : Number(pageStep);
+        const missingFields = [];
 
-        if (!journeyId || !scope || !imageBase64 || !url) {
-            return res.status(400).json({ error: "Missing required fields" });
+        if (!cleanJourneyId) missingFields.push('Journey ID');
+        if (!Number.isInteger(parsedPageStep) || parsedPageStep < 1) missingFields.push('valid Page / Step');
+        if (typeof scope !== 'string' || !scope.trim()) missingFields.push('Scope');
+        if (!cleanPatternCategory) missingFields.push('Pattern Category');
+        if (!cleanRawObservation) missingFields.push('Raw Factual Observation');
+        if (!cleanUrl) missingFields.push('Page URL');
+        if (!imageBase64) missingFields.push('Screenshot');
+        if (missingFields.length) {
+            return res.status(400).json({ error: `Complete all required fields: ${missingFields.join(', ')}.` });
         }
-        if (!['Single Page / Flow', 'Site-Wide / Template'].includes(scope)) {
+
+        if (!['Single Page / Flow', 'Site-Wide / Template'].includes(scope.trim())) {
             return res.status(400).json({ error: 'Scope must be Single Page / Flow or Site-Wide / Template.' });
         }
-        if (!Number.isInteger(parsedPageStep) || parsedPageStep < 1) {
-            return res.status(400).json({ error: 'Page / Step must be a positive whole number.' });
+        let parsedUrl;
+        try {
+            parsedUrl = new URL(cleanUrl);
+        } catch {
+            return res.status(400).json({ error: 'Page URL must be a valid HTTP or HTTPS URL.' });
+        }
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+            return res.status(400).json({ error: 'Page URL must be a valid HTTP or HTTPS URL.' });
         }
 
-        console.log(`Saving finding for journey ${journeyId}...`);
+        console.log(`Saving finding for journey ${cleanJourneyId}...`);
 
         // --- 1. VALIDATE IMAGE & READ SPREADSHEET ---
         const image = parseImageData(imageBase64);
@@ -247,13 +266,13 @@ app.post('/save-finding', async (req, res) => {
         const screenshotFilename = `${findingId}.${image.extension}`;
         const spreadsheetFinding = {
             findingId,
-            journeyId,
-            url,
+            journeyId: cleanJourneyId,
+            url: cleanUrl,
             pageStep: parsedPageStep,
-            scope,
-            patternCategory: typeof patternCategory === 'string' ? patternCategory.trim() : '',
+            scope: scope.trim(),
+            patternCategory: cleanPatternCategory,
             screenshotFilename,
-            rawObservation: typeof rawObservation === 'string' ? rawObservation.trim() : ''
+            rawObservation: cleanRawObservation
         };
         const nextRowIndex = appendFindingToSpreadsheet(spreadsheetJson, spreadsheetFinding, requestedSheetName);
         if (nextRowIndex < DATA_START_ROW) {
@@ -286,7 +305,7 @@ app.post('/save-finding', async (req, res) => {
             throw new Error("Could not generate an access token for the screenshot.");
         }
         const imageUrl = `/web/image/${attachmentId}?access_token=${encodeURIComponent(attachmentTokens[0])}`;
-        const category = typeof patternCategory === 'string' ? patternCategory.trim() : '';
+        const category = cleanPatternCategory;
         const knowledgeEntry = `<h3>${escapeHtml(findingId)}</h3><p>Category: ${escapeHtml(category)}</p><p><img src="${imageUrl}" alt="Screenshot for ${escapeHtml(findingId)}" class="img img-fluid"/></p>`;
         await executeOdoo('knowledge.article', 'write', [[knowledgeArticleId], {
             body: `${article[0].body || ''}${knowledgeEntry}`
