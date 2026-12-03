@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "LucidFlow Capture",
+  "version": "1.0",
+  "permissions": [
+    "activeTab", 
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://localhost:5000/*"
+  ],
+  "action": {
+    "default_title": "Capture Dark Pattern"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
