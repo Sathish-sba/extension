@@ -362,7 +362,7 @@ function showFormOverlay(imageData, pageUrl) {
     };
     modal.querySelector('#lf-closeBtn').addEventListener('click', closeModal);
 
-    fetch('http://localhost:5000/next-finding-id', { cache: 'no-store' })
+    fetch('https://extension-j3zx.onrender.com/next-finding-id', { cache: 'no-store' })
         .then(async (response) => {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not get the next Finding ID.');
@@ -404,7 +404,7 @@ function showFormOverlay(imageData, pageUrl) {
         saveButton.disabled = true;
 
         try {
-            const response = await fetch('http://localhost:5000/save-finding', {
+            const response = await fetch('https://extension-j3zx.onrender.com/save-finding', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
